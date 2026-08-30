@@ -15,6 +15,10 @@ this plugin provides deeper AI review with an explicit diff and Apply step.
   that semantic target.
 - `Proofread current paragraph` runs the editable `Grammar & wording` preset
   immediately and always shows the preview/diff before replacement.
+- The floating panel can be dragged by its header and resized from its lower-right
+  corner while remaining constrained to the editor/viewport bounds.
+- The instruction field and quick-prompt chips live in a collapsed **Prompts**
+  disclosure; the context selector stays visible on the right side of the same row.
 - Automatic targeting rejects blank lines, frontmatter, fenced code, and other
   clearly structural regions. Exact explicit selections retain upstream behavior.
 
@@ -50,6 +54,11 @@ always-on spelling and grammar layer; this repository does not fork or configure
 The note is unchanged until **Apply**. If the original target no longer matches
 the captured text, Apply is rejected and the generated result remains available to
 copy.
+
+The floating panel resets its size and position for each request. Drag the header or
+use its arrow keys to move it; use the lower-right grip or its arrow keys to resize.
+Shift+Arrow uses a larger step. Manual placement is clamped so the full panel stays
+reachable after an Obsidian window resize.
 
 ## Dependency setup
 
@@ -173,33 +182,36 @@ Keep the instruction conservative. Its central policy should remain:
 
 ## Upstream synchronization
 
-The local `master` branch tracks the pristine upstream history. Custom work lives on
-`feature/paragraph-proofreading`, and the upstream remote is named `upstream`.
+The `master` branch is the complete proofreader product and tracks `origin/master` on
+the public fork. The original AI Refiner repository remains available as
+`upstream/master`; it does not need a separate pristine local branch.
 
-If a personal fork is created, connect it once:
+Expected remotes:
 
 ```bash
-git remote add origin <personal-fork-url>
-git push -u origin feature/paragraph-proofreading
+origin   git@github.com:Nubca/ai-refiner-proofreader.git
+upstream https://github.com/surdeddd/ai-refiner.git
 ```
 
 Do not point `origin` at the upstream repository unless you have push authority and
 intend to contribute there.
 
-For future upstream updates, prefer a merge so a published customization branch does
-not have its history rewritten:
+Develop each coherent change on a short-lived branch created from product `master`,
+then merge it back after verification. For future upstream updates, merge
+`upstream/master` into product `master` so published customization history is not
+rewritten:
 
 ```bash
 git status --short
 git fetch upstream
 git switch master
-git merge --ff-only upstream/master
-git switch feature/paragraph-proofreading
-git merge master
+git pull --ff-only origin master
+git merge upstream/master
 npm ci --legacy-peer-deps
 npm test
 npm run lint
 npm run build
+git push origin master
 ```
 
 Resolve conflicts by preserving the custom manifest id, semantic commands,
@@ -237,3 +249,7 @@ Before deploying a new build for daily use, verify:
 8. An explicit selection is used exactly.
 9. Blank lines, frontmatter, and fenced code show a no-target notice.
 10. Harper remains enabled without an obvious command or editor conflict.
+11. The header drags the panel while interactive header controls remain clickable.
+12. The lower-right grip resizes the panel without moving it outside the viewport.
+13. Prompts starts collapsed, contains the instruction and preset chips, and collapses
+    after choosing a preset; the Context dropdown remains usable without toggling it.

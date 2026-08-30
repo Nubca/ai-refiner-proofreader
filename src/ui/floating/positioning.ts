@@ -25,6 +25,18 @@ export interface PanelPlacement {
 	maxHeight: number;
 }
 
+export interface PanelRect {
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+}
+
+export interface PanelDelta {
+	x: number;
+	y: number;
+}
+
 // Pure placement math: prefers sitting above the anchor, flips below when there is
 // no room, and clamps into the bounds with edge padding on every side.
 export function computePanelPlacement(
@@ -32,12 +44,12 @@ export function computePanelPlacement(
 	bounds: FloatingBounds,
 	panelSize: { width: number; height: number },
 ): PanelPlacement {
-	const maxWidth = Math.max(FLOATING_MIN_WIDTH, bounds.right - bounds.left - (FLOATING_EDGE_PADDING * 2));
-	const maxHeight = Math.max(FLOATING_MIN_HEIGHT, bounds.bottom - bounds.top - (FLOATING_EDGE_PADDING * 2));
+	const maxWidth = Math.max(0, bounds.right - bounds.left - (FLOATING_EDGE_PADDING * 2));
+	const maxHeight = Math.max(0, bounds.bottom - bounds.top - (FLOATING_EDGE_PADDING * 2));
 	const width = Math.round(Math.min(FLOATING_MAX_WIDTH, maxWidth));
 
-	const panelWidth = panelSize.width > 0 ? panelSize.width : FLOATING_MAX_WIDTH;
-	const panelHeight = panelSize.height > 0 ? panelSize.height : 220;
+	const panelWidth = panelSize.width > 0 ? Math.min(panelSize.width, width) : width;
+	const panelHeight = panelSize.height > 0 ? Math.min(panelSize.height, maxHeight) : Math.min(220, maxHeight);
 
 	const minLeft = bounds.left + FLOATING_EDGE_PADDING;
 	const maxLeft = bounds.right - panelWidth - FLOATING_EDGE_PADDING;
@@ -56,6 +68,53 @@ export function computePanelPlacement(
 		top: Math.round(top),
 		width,
 		maxHeight: Math.round(maxHeight),
+	};
+}
+
+// Keeps a manually positioned panel reachable, shrinking it only when the
+// available bounds cannot accommodate its current dimensions.
+export function constrainPanelRect(rect: PanelRect, bounds: FloatingBounds): PanelRect {
+	const limits = getPanelSizeLimits(bounds);
+	const width = clamp(rect.width, limits.minWidth, limits.maxWidth);
+	const height = clamp(rect.height, limits.minHeight, limits.maxHeight);
+	const minLeft = bounds.left + FLOATING_EDGE_PADDING;
+	const minTop = bounds.top + FLOATING_EDGE_PADDING;
+
+	return {
+		left: clamp(rect.left, minLeft, Math.max(minLeft, bounds.right - FLOATING_EDGE_PADDING - width)),
+		top: clamp(rect.top, minTop, Math.max(minTop, bounds.bottom - FLOATING_EDGE_PADDING - height)),
+		width,
+		height,
+	};
+}
+
+export function movePanelRect(rect: PanelRect, delta: PanelDelta, bounds: FloatingBounds): PanelRect {
+	return constrainPanelRect({
+		...rect,
+		left: rect.left + delta.x,
+		top: rect.top + delta.y,
+	}, bounds);
+}
+
+// Resizing uses the lower-right corner, so the top-left remains fixed and the
+// new size is limited by the remaining room to the right and bottom.
+export function resizePanelRect(rect: PanelRect, delta: PanelDelta, bounds: FloatingBounds): PanelRect {
+	const start = constrainPanelRect(rect, bounds);
+	const limits = getPanelSizeLimits(bounds);
+	const maxWidthAtPosition = Math.max(
+		limits.minWidth,
+		bounds.right - FLOATING_EDGE_PADDING - start.left,
+	);
+	const maxHeightAtPosition = Math.max(
+		limits.minHeight,
+		bounds.bottom - FLOATING_EDGE_PADDING - start.top,
+	);
+
+	return {
+		left: start.left,
+		top: start.top,
+		width: clamp(start.width + delta.x, limits.minWidth, maxWidthAtPosition),
+		height: clamp(start.height + delta.y, limits.minHeight, maxHeightAtPosition),
 	};
 }
 
@@ -95,6 +154,22 @@ export function getViewportBounds(): FloatingBounds {
 		right: window.scrollX + window.innerWidth,
 		top: window.scrollY,
 		bottom: window.scrollY + window.innerHeight,
+	};
+}
+
+function getPanelSizeLimits(bounds: FloatingBounds): {
+	minWidth: number;
+	maxWidth: number;
+	minHeight: number;
+	maxHeight: number;
+} {
+	const maxWidth = Math.max(0, bounds.right - bounds.left - (FLOATING_EDGE_PADDING * 2));
+	const maxHeight = Math.max(0, bounds.bottom - bounds.top - (FLOATING_EDGE_PADDING * 2));
+	return {
+		minWidth: Math.min(FLOATING_MIN_WIDTH, maxWidth),
+		maxWidth,
+		minHeight: Math.min(FLOATING_MIN_HEIGHT, maxHeight),
+		maxHeight,
 	};
 }
 

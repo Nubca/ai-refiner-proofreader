@@ -11,7 +11,8 @@ nothing leaves your machine unless you configure it to.
 
 ## Features
 
-- **Floating prompt** anchored to your cursor — type an instruction, press Enter, done.
+- **Movable floating prompt** — it opens by your cursor, can be dragged from its
+  header or resized from its lower-right corner, and resets for each new request.
 - **Semantic Markdown targeting** — use an exact selection or automatically target
   the prose paragraph, heading, list item, or blockquote containing the cursor.
 - **Direct proofreading** — `Proofread current paragraph` immediately runs the
@@ -20,11 +21,14 @@ nothing leaves your machine unless you configure it to.
   diff against the target with **Apply / Retry / Copy / Discard** before anything
   touches the note. Prefer the old behavior? Switch **Result mode** to
   *Replace immediately* in settings (upgrades from older versions keep it).
-- **Quick prompt presets** — one-click Grammar & wording, Make clearer, Shorten, Formal tone,
-  Translate — fully editable, and you can add your own. Each prompt can optionally pin
-  its own provider and model (e.g. run "Grammar & wording" through a fast local model while
-  everything else uses your default); the pin applies while the panel's instruction
-  still matches the prompt, and CLI pins degrade to an API provider on mobile.
+- **Prompt controls** — the instruction field and one-click Grammar & wording, Make
+  clearer, Shorten, Formal tone, and Translate presets are folded under **Prompts**
+  by default, while the context selector remains visible on the same compact row.
+  Presets are fully editable, and you can add your own. Each prompt can optionally pin
+  its own provider and model (e.g. run
+  "Grammar & wording" through a fast local model while everything else uses your default);
+  the pin applies while the panel's instruction still matches the prompt, and CLI pins
+  degrade to an API provider on mobile.
 - **Context scope** — optionally send the surrounding paragraph or the whole note
   (trimmed to a window around the target for huge notes) as read-only reference;
   only the captured target is ever replaced. Pick the scope right in the panel.
@@ -111,6 +115,13 @@ For deliberate proofreading:
 For arbitrary refinement, run **Refine selection or current paragraph** and type an
 instruction or choose a quick prompt. The original **AI refine selection** command,
 ribbon action, and configured shortcut remain selection-only.
+
+Expand **Prompts** to edit the instruction or choose a preset; use the context selector
+on the right side of that fold line without opening it. Drag the panel by its header
+and resize it with the lower-right grip. Its position
+and size are intentionally not persisted, so every request starts in a predictable
+location. The header and resize grip also accept arrow keys when focused; hold Shift
+for larger steps.
 
 See [the customization guide](docs/CUSTOMIZATION.md) for Harper integration,
 recommended Codex CLI settings, deployment, hotkey assignment, automatic-target
