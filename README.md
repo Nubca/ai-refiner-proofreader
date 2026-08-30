@@ -1,7 +1,10 @@
-# AI Refiner
+# AI Refiner Proofreader
 
-An Obsidian plugin that refines selected text in place through a floating prompt.
-Select text, describe how you want it changed, and the result replaces your selection.
+A maintainable fork of [AI Refiner](https://github.com/surdeddd/ai-refiner)
+for low-friction, reviewable paragraph proofreading in Obsidian. Put the cursor
+inside prose, invoke one command, and review a word-level diff before applying any
+change. Exact selections and the broader upstream refinement workflow remain
+available.
 
 It works with cloud APIs, local models, and AI CLIs — you choose the backend, and
 nothing leaves your machine unless you configure it to.
@@ -9,20 +12,25 @@ nothing leaves your machine unless you configure it to.
 ## Features
 
 - **Floating prompt** anchored to your cursor — type an instruction, press Enter, done.
+- **Semantic Markdown targeting** — use an exact selection or automatically target
+  the prose paragraph, heading, list item, or blockquote containing the cursor.
+- **Direct proofreading** — `Proofread current paragraph` immediately runs the
+  editable, conservative **Grammar & wording** preset and always opens diff preview.
 - **Result preview with diff** (default) — the refined text is shown as a word-level
-  diff against your selection with **Apply / Retry / Copy / Discard** before anything
+  diff against the target with **Apply / Retry / Copy / Discard** before anything
   touches the note. Prefer the old behavior? Switch **Result mode** to
   *Replace immediately* in settings (upgrades from older versions keep it).
-- **Quick prompt presets** — one-click Fix grammar, Make clearer, Shorten, Formal tone,
+- **Quick prompt presets** — one-click Grammar & wording, Make clearer, Shorten, Formal tone,
   Translate — fully editable, and you can add your own. Each prompt can optionally pin
-  its own provider and model (e.g. run "Fix grammar" through a fast local model while
+  its own provider and model (e.g. run "Grammar & wording" through a fast local model while
   everything else uses your default); the pin applies while the panel's instruction
   still matches the prompt, and CLI pins degrade to an API provider on mobile.
 - **Context scope** — optionally send the surrounding paragraph or the whole note
-  (trimmed to a window around the selection for huge notes) as read-only reference;
-  only the selection is ever replaced. Pick the scope right in the panel.
+  (trimmed to a window around the target for huge notes) as read-only reference;
+  only the captured target is ever replaced. Pick the scope right in the panel.
 - **Multiple backends** through one pipeline (see the table below).
-- **Three ways to trigger**: command palette, ribbon icon, or a custom hotkey.
+- **Obsidian-native commands** — assign normal Obsidian hotkeys without system-level
+  keyboard or clipboard automation.
 - **Optional voice input** — dictate your instruction via a Whisper-compatible
   transcription endpoint (off by default).
 - **Streaming preview** — with preview mode on, the result streams into the panel
@@ -35,8 +43,8 @@ nothing leaves your machine unless you configure it to.
   buffered (non-streaming) HTTP requests merely discard the result — Obsidian's
   network API cannot abort an already-sent request, so the server may still finish
   processing it.
-- **Safe replacement** — if the document changes while a request runs, the stale result
-  is discarded instead of overwriting unrelated text.
+- **Safe replacement** — if the captured target changes while a request runs, the stale
+  result is rejected instead of overwriting unrelated text.
 - **Localized** UI (English, Russian, Spanish) that follows your Obsidian language.
 
 ## Providers
@@ -56,13 +64,13 @@ automatically.
 ### Manual (from a release)
 
 1. Download `main.js`, `manifest.json`, and `styles.css` from the latest release.
-2. Copy them into your vault at `<Vault>/.obsidian/plugins/ai-refiner/`.
-3. Reload Obsidian and enable **AI Refiner** under **Settings → Community plugins**.
+2. Copy them into your vault at `<Vault>/.obsidian/plugins/ai-refiner-proofreader/`.
+3. Reload Obsidian and enable **AI Refiner Proofreader** under **Settings → Community plugins**.
 
 ### Build from source
 
 ```bash
-npm install
+npm ci --legacy-peer-deps
 npm run build
 ```
 
@@ -70,7 +78,7 @@ Then copy the produced `main.js`, `manifest.json`, and `styles.css` into the plu
 folder as above, or use the deploy helper:
 
 ```bash
-OBSIDIAN_PLUGIN_DIR="$HOME/Obsidian/.obsidian/plugins/ai-refiner" npm run deploy
+env OBSIDIAN_PLUGIN_DIR="/absolute/path/to/Vault/.obsidian/plugins/ai-refiner-proofreader" npm run deploy
 ```
 
 ### Installing the CLI providers (desktop)
@@ -93,11 +101,20 @@ automatically.
 
 ## Usage
 
-1. Select some text in a note.
-2. Trigger AI Refiner via the command palette (**AI refine selection**), the ribbon
-   icon, or your configured hotkey.
-3. Type an instruction (or pick a quick prompt) and press Enter.
-4. The refined text replaces your selection. Press Escape any time to cancel.
+For deliberate proofreading:
+
+1. Put the cursor inside prose, or select exact text.
+2. Run **Proofread current paragraph** from the command palette or an assigned hotkey.
+3. Review the streamed word-level diff.
+4. Choose **Apply**, **Retry**, **Copy**, or **Discard**. Press Escape to cancel.
+
+For arbitrary refinement, run **Refine selection or current paragraph** and type an
+instruction or choose a quick prompt. The original **AI refine selection** command,
+ribbon action, and configured shortcut remain selection-only.
+
+See [the customization guide](docs/CUSTOMIZATION.md) for Harper integration,
+recommended Codex CLI settings, deployment, hotkey assignment, automatic-target
+boundaries, and upstream synchronization.
 
 ## Settings
 
@@ -105,7 +122,8 @@ automatically.
 - **Result mode** — preview the result (with a diff and Apply/Retry/Copy/Discard)
   or replace the selection immediately.
 - **Base instruction** — optional text prepended to every request.
-- **Shortcut** — capture and enable a custom hotkey.
+- **Shortcut** — capture and enable the legacy selection-only custom hotkey. Assign
+  semantic-command hotkeys through Obsidian's standard Hotkeys settings.
 - **Voice input** — enable the microphone button and set the transcription endpoint.
 - **Quick prompts** — edit the built-in presets or add custom ones.
 - **Provider-specific fields**:
@@ -119,7 +137,7 @@ anywhere by default, and there is no telemetry or analytics of any kind.
 
 What is sent, and where:
 
-- **API / local providers** — your selected text and the instruction go to the endpoint
+- **API / local providers** — your targeted text and the instruction go to the endpoint
   URL you set. If the endpoint needs a key, it is sent as a request header
   (`Authorization: Bearer …`, `x-api-key`, or `x-goog-api-key`).
 - **CLI providers** (desktop only) — your text and instruction are written to the CLI
@@ -146,7 +164,7 @@ desktop-only; on mobile, use an API or local-model provider.
 ## Development
 
 ```bash
-npm install
+npm ci --legacy-peer-deps
 npm run dev     # watch build
 npm run build   # type-check + production bundle
 npm run lint    # eslint (incl. obsidianmd rules)
