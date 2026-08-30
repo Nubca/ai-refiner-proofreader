@@ -15,4 +15,13 @@ export function registerCommands(
 			await refineSelectionService.run(editor, triggerSource);
 		},
 	});
+
+	plugin.addCommand({
+		id: "refine-selection-or-current-paragraph",
+		name: translator("command.aiRefineSelectionOrParagraph"),
+		editorCallback: async (editor: Editor) => {
+			const triggerSource: TriggerSource = "command";
+			await refineSelectionService.run(editor, triggerSource, "selection-or-paragraph");
+		},
+	});
 }

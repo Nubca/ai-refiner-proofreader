@@ -12,8 +12,14 @@ import {
 	type ContextScope,
 } from "../utils/context";
 import { getEditorBounds, getEditorFloatingMount, getPositionCoords, hasSelectedText } from "../utils/editor";
+import {
+	resolveRefinementTarget,
+	type RefinementTarget,
+	type RefinementTargetResolution,
+} from "../utils/refinementTarget";
 
 export type TriggerSource = "command" | "hotkey" | "ribbon";
+export type TargetMode = "selection" | "selection-or-paragraph";
 
 const OUTPUT_POLICY = [
 	"Return only the final refined text.",
@@ -22,11 +28,7 @@ const OUTPUT_POLICY = [
 	"Keep original language unless the instruction explicitly requests translation.",
 ].join("\n");
 
-export interface SelectionSnapshot {
-	text: string;
-	from: EditorPosition;
-	to: EditorPosition;
-}
+export type SelectionSnapshot = RefinementTarget;
 
 // Replaces the snapshotted selection, guarding against the document having changed
 // while the request ran — replacing by stale positions would overwrite unrelated
@@ -58,7 +60,11 @@ export class RefineSelectionService {
 		this.providerFactory = providerFactory;
 	}
 
-	async run(editor: Editor, triggerSource: TriggerSource): Promise<void> {
+	async run(
+		editor: Editor,
+		triggerSource: TriggerSource,
+		targetMode: TargetMode = "selection",
+	): Promise<void> {
 		const t = this.getTranslator();
 		const settings = this.getSettings();
 
@@ -67,7 +73,7 @@ export class RefineSelectionService {
 			return;
 		}
 
-		if (!hasSelectedText(editor)) {
+		if (targetMode === "selection" && !hasSelectedText(editor)) {
 			if (triggerSource === "ribbon") {
 				new Notice(t("notice.pleaseSelectTextFirst"));
 			} else {
@@ -76,11 +82,20 @@ export class RefineSelectionService {
 			return;
 		}
 
-		const snapshot = this.captureSelection(editor);
-		if (!snapshot) {
-			new Notice(t("notice.pleaseSelectTextFirst"));
+		const selectedTarget = targetMode === "selection" ? this.captureSelection(editor) : null;
+		const resolution: RefinementTargetResolution = targetMode === "selection"
+			? selectedTarget
+				? { target: selectedTarget }
+				: { target: null, reason: "unsupported" }
+			: captureSelectionOrParagraphTarget(editor);
+		if (!resolution.target) {
+			const noticeKey = resolution.reason === "blank-line"
+				? "notice.placeCursorInsideParagraphToRefine"
+				: "notice.noProseParagraphAtCursor";
+			new Notice(t(noticeKey));
 			return;
 		}
+		const snapshot = resolution.target;
 
 		const anchorResolver = (): FloatingAnchor | null => getPositionCoords(editor, snapshot.to);
 		const boundsResolver = () => getEditorBounds(editor);
@@ -141,6 +156,7 @@ export class RefineSelectionService {
 			text,
 			from: clonePosition(editor.getCursor("from")),
 			to: clonePosition(editor.getCursor("to")),
+			source: "selection",
 		};
 	}
 
@@ -195,6 +211,24 @@ export class RefineSelectionService {
 			bottom: top + 24,
 		};
 	}
+}
+
+// Editor bridge kept outside the UI/service state so target selection remains
+// independently testable and explicit selections deterministically win.
+export function captureSelectionOrParagraphTarget(editor: Editor): RefinementTargetResolution {
+	const selection = hasSelectedText(editor)
+		? {
+			text: editor.getSelection(),
+			from: clonePosition(editor.getCursor("from")),
+			to: clonePosition(editor.getCursor("to")),
+		}
+		: null;
+
+	return resolveRefinementTarget(
+		editor.getValue().split("\n"),
+		clonePosition(editor.getCursor()),
+		selection,
+	);
 }
 
 function clonePosition(position: EditorPosition): EditorPosition {
