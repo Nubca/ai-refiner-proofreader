@@ -1,6 +1,6 @@
 // Copies the built plugin artifacts into an Obsidian vault for local testing.
 // Set OBSIDIAN_PLUGIN_DIR to the target plugin folder, e.g.
-//   OBSIDIAN_PLUGIN_DIR="$HOME/Obsidian/.obsidian/plugins/ai-refiner" npm run deploy
+//   OBSIDIAN_PLUGIN_DIR="$HOME/Obsidian/.obsidian/plugins/ai-refiner-proofreader" npm run deploy
 import { copyFile, mkdir, access } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +13,7 @@ if (!target) {
 	console.error(
 		"OBSIDIAN_PLUGIN_DIR is not set.\n" +
 		"Point it at your vault's plugin folder, for example:\n" +
-		'  OBSIDIAN_PLUGIN_DIR="$HOME/Obsidian/.obsidian/plugins/ai-refiner" npm run deploy',
+		'  OBSIDIAN_PLUGIN_DIR="$HOME/Obsidian/.obsidian/plugins/ai-refiner-proofreader" npm run deploy',
 	);
 	process.exit(1);
 }

@@ -3,8 +3,10 @@ import type { AIRefinerSettings } from "./types";
 
 // SecretStorage ids are a vault-wide, user-visible collection (Settings -> Keychain);
 // lowercase alphanumeric with dashes is the required format.
-const API_TOKEN_SECRET_ID = "ai-refiner-api-token";
-const STT_TOKEN_SECRET_ID = "ai-refiner-stt-token";
+const API_TOKEN_SECRET_ID = "ai-refiner-proofreader-api-token";
+const STT_TOKEN_SECRET_ID = "ai-refiner-proofreader-stt-token";
+const LEGACY_API_TOKEN_SECRET_ID = "ai-refiner-api-token";
+const LEGACY_STT_TOKEN_SECRET_ID = "ai-refiner-stt-token";
 
 // Minimal shape of app.secretStorage (added in Obsidian 1.11.4). Reached through a
 // cast on purpose: our minAppVersion stays below 1.11.4, and the review bot's
@@ -47,8 +49,20 @@ export class PluginSecretStore {
 			return false;
 		}
 
-		const apiMigrated = hydrateToken(storage, settings.customApi, "apiToken", API_TOKEN_SECRET_ID);
-		const sttMigrated = hydrateToken(storage, settings.voiceInput, "apiToken", STT_TOKEN_SECRET_ID);
+		const apiMigrated = hydrateToken(
+			storage,
+			settings.customApi,
+			"apiToken",
+			API_TOKEN_SECRET_ID,
+			LEGACY_API_TOKEN_SECRET_ID,
+		);
+		const sttMigrated = hydrateToken(
+			storage,
+			settings.voiceInput,
+			"apiToken",
+			STT_TOKEN_SECRET_ID,
+			LEGACY_STT_TOKEN_SECRET_ID,
+		);
 		return apiMigrated || sttMigrated;
 	}
 
@@ -107,6 +121,7 @@ function hydrateToken<K extends string>(
 	container: Record<K, string>,
 	key: K,
 	secretId: string,
+	legacySecretId: string,
 ): boolean {
 	const plaintext = container[key].trim();
 	if (plaintext) {
@@ -119,9 +134,25 @@ function hydrateToken<K extends string>(
 	}
 
 	try {
-		container[key] = storage.getSecret(secretId) ?? "";
+		const stored = storage.getSecret(secretId);
+		if (stored) {
+			container[key] = stored;
+			return false;
+		}
+
+		const legacy = storage.getSecret(legacySecretId);
+		if (!legacy) {
+			container[key] = "";
+			return false;
+		}
+
+		// Copy rather than delete so an installed upstream AI Refiner continues to
+		// work independently. A verified copy completes the custom-fork migration.
+		container[key] = legacy;
+		storage.setSecret(secretId, legacy);
+		return storage.getSecret(secretId) === legacy;
 	} catch {
-		// leave the empty value; the user can re-enter the token
+		// Keep any legacy value already hydrated; a later save can retry the copy.
 	}
 	return false;
 }

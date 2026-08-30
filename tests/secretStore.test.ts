@@ -55,8 +55,8 @@ describe("PluginSecretStore", () => {
 
 		// Load path: plaintext found -> store it, request a data.json rewrite.
 		expect(store.hydrateAndMigrate(settings)).toBe(true);
-		expect(storage.secrets.get("ai-refiner-api-token")).toBe("sk-live-token");
-		expect(storage.secrets.get("ai-refiner-stt-token")).toBe("stt-token");
+		expect(storage.secrets.get("ai-refiner-proofreader-api-token")).toBe("sk-live-token");
+		expect(storage.secrets.get("ai-refiner-proofreader-stt-token")).toBe("stt-token");
 
 		// In-memory settings keep working values for providers/UI.
 		expect(settings.customApi.apiToken).toBe("sk-live-token");
@@ -98,12 +98,28 @@ describe("PluginSecretStore", () => {
 
 	it("newer plaintext in data.json overwrites a stale stored secret", () => {
 		const storage = new FakeSecretStorage();
-		storage.secrets.set("ai-refiner-api-token", "old-token");
+		storage.secrets.set("ai-refiner-proofreader-api-token", "old-token");
 		const store = new PluginSecretStore(createApp(storage));
 		const settings = settingsWithTokens("new-token", "");
 
 		expect(store.hydrateAndMigrate(settings)).toBe(true);
-		expect(storage.secrets.get("ai-refiner-api-token")).toBe("new-token");
+		expect(storage.secrets.get("ai-refiner-proofreader-api-token")).toBe("new-token");
 		expect(settings.customApi.apiToken).toBe("new-token");
+	});
+
+	it("copies legacy AI Refiner secrets into the custom namespace", () => {
+		const storage = new FakeSecretStorage();
+		storage.secrets.set("ai-refiner-api-token", "legacy-api-token");
+		storage.secrets.set("ai-refiner-stt-token", "legacy-stt-token");
+		const store = new PluginSecretStore(createApp(storage));
+		const settings = settingsWithTokens("", "");
+
+		expect(store.hydrateAndMigrate(settings)).toBe(true);
+		expect(settings.customApi.apiToken).toBe("legacy-api-token");
+		expect(settings.voiceInput.apiToken).toBe("legacy-stt-token");
+		expect(storage.secrets.get("ai-refiner-proofreader-api-token")).toBe("legacy-api-token");
+		expect(storage.secrets.get("ai-refiner-proofreader-stt-token")).toBe("legacy-stt-token");
+		// The upstream namespace is left intact so both plugin ids remain usable.
+		expect(storage.secrets.get("ai-refiner-api-token")).toBe("legacy-api-token");
 	});
 });

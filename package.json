@@ -1,7 +1,7 @@
 {
-	"name": "ai-refiner",
+	"name": "ai-refiner-proofreader",
 	"version": "1.1.0",
-	"description": "AI Refiner plugin for Obsidian with floating prompt and multi-provider backend.",
+	"description": "AI Refiner fork for low-friction, reviewable paragraph proofreading in Obsidian.",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {
