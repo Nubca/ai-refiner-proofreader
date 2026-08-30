@@ -24,4 +24,13 @@ export function registerCommands(
 			await refineSelectionService.run(editor, triggerSource, "selection-or-paragraph");
 		},
 	});
+
+	plugin.addCommand({
+		id: "proofread-current-paragraph",
+		name: translator("command.proofreadCurrentParagraph"),
+		editorCallback: async (editor: Editor) => {
+			const triggerSource: TriggerSource = "command";
+			await refineSelectionService.proofread(editor, triggerSource);
+		},
+	});
 }

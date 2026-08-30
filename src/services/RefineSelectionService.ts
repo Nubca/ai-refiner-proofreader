@@ -1,9 +1,14 @@
 import { type Editor, type EditorPosition, Notice } from "obsidian";
 import type { Translator } from "../i18n";
-import { findQuickPromptForInstruction, resolveQuickPrompts } from "../prompts/quickPrompts";
+import {
+	findQuickPromptForInstruction,
+	PROOFREADING_QUICK_PROMPT_ID,
+	resolveBuiltInQuickPrompt,
+	resolveQuickPrompts,
+} from "../prompts/quickPrompts";
 import { ProviderFactory } from "../providers/ProviderFactory";
 import { throwIfAborted } from "../providers/IAIProvider";
-import type { AIRefinerSettings } from "../settings/types";
+import type { AIRefinerSettings, QuickPromptItem, ResultMode } from "../settings/types";
 import { FloatingInput, type FloatingAnchor } from "../ui/FloatingInput";
 import {
 	extractNoteContext,
@@ -20,6 +25,13 @@ import {
 
 export type TriggerSource = "command" | "hotkey" | "ribbon";
 export type TargetMode = "selection" | "selection-or-paragraph";
+
+interface RefineInvocationOptions {
+	initialPrompt?: QuickPromptItem;
+	resultMode?: ResultMode;
+	submitImmediately?: boolean;
+	workflow?: "refine" | "proofread";
+}
 
 const OUTPUT_POLICY = [
 	"Return only the final refined text.",
@@ -64,6 +76,7 @@ export class RefineSelectionService {
 		editor: Editor,
 		triggerSource: TriggerSource,
 		targetMode: TargetMode = "selection",
+		invocation: RefineInvocationOptions = {},
 	): Promise<void> {
 		const t = this.getTranslator();
 		const settings = this.getSettings();
@@ -90,7 +103,9 @@ export class RefineSelectionService {
 			: captureSelectionOrParagraphTarget(editor);
 		if (!resolution.target) {
 			const noticeKey = resolution.reason === "blank-line"
-				? "notice.placeCursorInsideParagraphToRefine"
+				? invocation.workflow === "proofread"
+					? "notice.placeCursorInsideParagraphToProofread"
+					: "notice.placeCursorInsideParagraphToRefine"
 				: "notice.noProseParagraphAtCursor";
 			new Notice(t(noticeKey));
 			return;
@@ -118,7 +133,9 @@ export class RefineSelectionService {
 				apiToken: settings.voiceInput.apiToken.trim(),
 			},
 			presets: quickPrompts,
-			resultMode: settings.resultMode,
+			resultMode: invocation.resultMode ?? settings.resultMode,
+			initialInstruction: invocation.initialPrompt?.instruction,
+			submitImmediately: invocation.submitImmediately,
 			originalText: snapshot.text,
 			contextScope: settings.contextScope,
 			onContextScopeChange: (scope: ContextScope) => {
@@ -126,7 +143,14 @@ export class RefineSelectionService {
 				void this.saveSettings();
 			},
 			onSubmit: (instruction: string, signal: AbortSignal, onChunk?: (delta: string) => void) =>
-				this.generateRefinedText(editor, snapshot, instruction, signal, onChunk),
+				this.generateRefinedText(
+					editor,
+					snapshot,
+					instruction,
+					signal,
+					onChunk,
+					invocation.initialPrompt,
+				),
 			onApply: (refinedText: string) => {
 				replaceSnapshotSelection(editor, snapshot, refinedText, this.getTranslator());
 			},
@@ -139,6 +163,25 @@ export class RefineSelectionService {
 
 		this.activeInput = floatingInput;
 		floatingInput.open();
+	}
+
+	async proofread(editor: Editor, triggerSource: TriggerSource): Promise<void> {
+		const settings = this.getSettings();
+		const prompt = resolveBuiltInQuickPrompt(
+			settings.quickPrompts,
+			PROOFREADING_QUICK_PROMPT_ID,
+			this.getTranslator(),
+		);
+		if (!prompt) {
+			return;
+		}
+
+		await this.run(editor, triggerSource, "selection-or-paragraph", {
+			initialPrompt: prompt,
+			resultMode: "preview",
+			submitImmediately: true,
+			workflow: "proofread",
+		});
 	}
 
 	dispose(): void {
@@ -168,6 +211,7 @@ export class RefineSelectionService {
 		instruction: string,
 		signal: AbortSignal,
 		onChunk?: (delta: string) => void,
+		preferredPrompt?: QuickPromptItem,
 	): Promise<string> {
 		const trimmedInstruction = instruction.trim();
 		if (!trimmedInstruction) {
@@ -179,10 +223,12 @@ export class RefineSelectionService {
 		// A quick prompt may pin its own provider/model; it applies while the
 		// submitted instruction still matches that prompt. ProviderFactory resolves
 		// the platform-effective provider either way (CLI degrades to API on mobile).
-		const matchedPrompt = findQuickPromptForInstruction(
-			resolveQuickPrompts(settings.quickPrompts, this.getTranslator()),
-			trimmedInstruction,
-		);
+		const matchedPrompt = preferredPrompt?.instruction.trim() === trimmedInstruction
+			? preferredPrompt
+			: findQuickPromptForInstruction(
+				resolveQuickPrompts(settings.quickPrompts, this.getTranslator()),
+				trimmedInstruction,
+			);
 		const provider = this.providerFactory.create(settings, {
 			providerId: matchedPrompt?.providerId,
 			model: matchedPrompt?.model,

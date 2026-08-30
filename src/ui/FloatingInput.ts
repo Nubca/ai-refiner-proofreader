@@ -26,6 +26,10 @@ interface FloatingInputOptions {
 	voiceInput?: VoiceInputOptions;
 	presets?: QuickPromptItem[];
 	resultMode: ResultMode;
+	// Dedicated commands can prefill and immediately submit an instruction while
+	// retaining the same cancellable panel and result preview.
+	initialInstruction?: string;
+	submitImmediately?: boolean;
 	// The snapshotted selection, used to render the preview diff.
 	originalText: string;
 	// Initial context scope; changes are reported (and persisted) via the callback.
@@ -194,6 +198,7 @@ export class FloatingInput {
 		this.inputEl.className = "ai-refiner-floating-input__instruction";
 		this.inputEl.placeholder = t("floating.placeholder");
 		this.inputEl.rows = 3;
+		this.inputEl.value = options.initialInstruction?.trim() ?? "";
 		this.inputEl.addEventListener("keydown", this.handleInputKeyDown);
 
 		const contextRowEl = win.createDiv();
@@ -282,8 +287,12 @@ export class FloatingInput {
 
 		this.trackIntervalId = window.setInterval(() => this.position(), FLOATING_TRACK_INTERVAL_MS);
 
-		this.inputEl.focus();
-		this.inputEl.select();
+		if (this.options.submitImmediately) {
+			void this.submit();
+		} else {
+			this.inputEl.focus();
+			this.inputEl.select();
+		}
 	}
 
 	close(options: { force?: boolean } = {}): void {

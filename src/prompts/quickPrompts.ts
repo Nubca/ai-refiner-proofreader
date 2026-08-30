@@ -7,9 +7,11 @@ export interface BuiltInQuickPromptDefinition {
 	instructionKey: TranslationKey;
 }
 
+export const PROOFREADING_QUICK_PROMPT_ID = "fix-grammar";
+
 export const BUILT_IN_QUICK_PROMPTS: BuiltInQuickPromptDefinition[] = [
 	{
-		id: "fix-grammar",
+		id: PROOFREADING_QUICK_PROMPT_ID,
 		labelKey: "preset.fixGrammar.label",
 		instructionKey: "preset.fixGrammar.instruction",
 	},
@@ -65,15 +67,6 @@ export function resolveQuickPrompts(
 			.map((id) => id.trim())
 			.filter((id) => id.length > 0),
 	);
-	const builtInOverrides = new Map<string, QuickPromptItem>();
-	for (const item of config.builtInOverrides) {
-		const id = item.id.trim();
-		if (!id) {
-			continue;
-		}
-		builtInOverrides.set(id, item);
-	}
-
 	const result: QuickPromptItem[] = [];
 	const seen = new Set<string>();
 
@@ -82,23 +75,9 @@ export function resolveQuickPrompts(
 			continue;
 		}
 
-		const defaultPrompt: QuickPromptItem = {
-			id: definition.id,
-			label: t(definition.labelKey),
-			instruction: t(definition.instructionKey),
-		};
-		const override = builtInOverrides.get(definition.id);
-		const prompt: QuickPromptItem = {
-			id: definition.id,
-			label: override?.label.trim() || defaultPrompt.label,
-			instruction:
-				override?.instruction.trim() || defaultPrompt.instruction,
-		};
-		if (override?.providerId) {
-			prompt.providerId = override.providerId;
-		}
-		if (override?.model?.trim()) {
-			prompt.model = override.model.trim();
+		const prompt = resolveBuiltInQuickPrompt(config, definition.id, t);
+		if (!prompt) {
+			continue;
 		}
 		if (!prompt.label || !prompt.instruction || seen.has(prompt.id)) {
 			continue;
@@ -134,6 +113,34 @@ export function resolveQuickPrompts(
 	}
 
 	return result;
+}
+
+// Resolves a built-in independently of chip visibility. Dedicated commands use
+// this so hiding a quick-prompt chip does not disable its editable instruction or
+// provider/model routing.
+export function resolveBuiltInQuickPrompt(
+	config: QuickPromptsConfig,
+	id: string,
+	t: Translator,
+): QuickPromptItem | null {
+	const defaultPrompt = getBuiltInQuickPrompt(id, t);
+	if (!defaultPrompt) {
+		return null;
+	}
+
+	const override = config.builtInOverrides.find((item) => item.id.trim() === id);
+	const prompt: QuickPromptItem = {
+		id,
+		label: override?.label.trim() || defaultPrompt.label,
+		instruction: override?.instruction.trim() || defaultPrompt.instruction,
+	};
+	if (override?.providerId) {
+		prompt.providerId = override.providerId;
+	}
+	if (override?.model?.trim()) {
+		prompt.model = override.model.trim();
+	}
+	return prompt;
 }
 
 // The panel doesn't track which preset filled the textarea; a prompt's routing
